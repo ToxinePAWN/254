@@ -1,0 +1,77 @@
+default:
+  tags:
+    - k9s
+    - onprem
+  image: 'node:24.7.0'
+
+build:
+  variables:
+    REGISTRY_PROJECT_ID: '74086107'
+    KUBERNETES_CPU_REQUEST: '3'
+    KUBERNETES_MEMORY_REQUEST: '6Gi'
+    KUBERNETES_MEMORY_LIMIT: '6Gi'
+
+  before_script:
+    - if [ -f .npmrc ]; then rm .npmrc; fi
+    # Configurer npm directement pour GitLab Registry
+    - npm config set @mill:registry "${CI_API_V4_URL}/projects/${REGISTRY_PROJECT_ID}/packages/npm/"
+    - npm config set @cms:registry "${CI_API_V4_URL}/projects/${REGISTRY_PROJECT_ID}/packages/npm/"
+    - npm config set @mymill:registry "${CI_API_V4_URL}/projects/${REGISTRY_PROJECT_ID}/packages/npm/"
+
+    - npm config set "${CI_API_V4_URL#http*:}/projects/${REGISTRY_PROJECT_ID}/packages/npm/:_authToken" "${CI_JOB_TOKEN}"
+
+  script:
+    - npm ci
+    - npm run build:$ENV
+
+    # Installer l'outil de déploiement
+    - npm install -g @azure/static-web-apps-cli
+    - swa deploy apps/new-frontend/dist/frontend/browser --env production --deployment-token $STAPP_MIL_MYMILLENNIUM_TOKEN
+
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "prod"'
+      when: manual
+      variables:
+        ENV: 'prod'
+        STAPP_MIL_MYMILLENNIUM_TOKEN: $STAPP_MIL_NXT_MYMILLENNIUM_TOKEN
+    - if: '$CI_COMMIT_BRANCH == "master"'
+      variables:
+        ENV: 'staging'
+        STAPP_MIL_MYMILLENNIUM_TOKEN: $STAPP_MIL_NXT_MYMILLENNIUM_TOKEN
+    - if: '$CI_COMMIT_BRANCH == "develop"'
+      variables:
+        ENV: 'int'
+        STAPP_MIL_MYMILLENNIUM_TOKEN: $STAPP_MIL_NXT_MYMILLENNIUM_TOKEN
+    - if: '$CI_COMMIT_BRANCH'
+      when: manual
+      variables:
+        ENV: 'int'
+        STAPP_MIL_MYMILLENNIUM_TOKEN: $STAPP_MIL_NXT_MYMILLENNIUM_TOKEN
+
+embedded:
+  variables:
+    REGISTRY_PROJECT_ID: '74086107'
+    KUBERNETES_CPU_REQUEST: '3'
+    KUBERNETES_MEMORY_REQUEST: '6Gi'
+    KUBERNETES_MEMORY_LIMIT: '6Gi'
+
+  before_script:
+    - if [ -f .npmrc ]; then rm .npmrc; fi
+    # Configurer npm directement pour GitLab Registry
+    - npm config set @mill:registry "${CI_API_V4_URL}/projects/${REGISTRY_PROJECT_ID}/packages/npm/"
+    - npm config set @cms:registry "${CI_API_V4_URL}/projects/${REGISTRY_PROJECT_ID}/packages/npm/"
+    - npm config set @mymill:registry "${CI_API_V4_URL}/projects/${REGISTRY_PROJECT_ID}/packages/npm/"
+
+    - npm config set "${CI_API_V4_URL#http*:}/projects/${REGISTRY_PROJECT_ID}/packages/npm/:_authToken" "${CI_JOB_TOKEN}"
+
+  script:
+    - npm ci
+    - npm run build:prod:disable-sw
+
+    # Installer l'outil de déploiement
+    - npm install -g @azure/static-web-apps-cli
+    - swa deploy apps/new-frontend/dist/frontend/browser --env production --deployment-token $STAPP_MIL_EMB_MYMILLENNIUM_TOKEN
+
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "prod"'
+      when: manual
